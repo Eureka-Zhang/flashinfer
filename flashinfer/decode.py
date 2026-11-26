@@ -4510,6 +4510,10 @@ def trtllm_batch_decode_with_kv_cache(
     ----------
     query : torch.Tensor
         query tensor with shape [num_tokens, num_heads, head_dim], num_tokens = total query tokens in the batch.
+        On SM100 and SM103, the shipped TRTLLM-GEN paged decode kernels for
+        all-BF16 or all-FP16 inputs and output cover equal Q/K and V head
+        dimensions of 64, 128, 256, and 512. Kernel availability also depends on
+        the page size and attention configuration.
 
     kv_cache : Union[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]
         If kv_cache is a single tensor, it should be a tensor with shape [num_pages, 1 or 2, num_kv_heads, page_size, head_dim] if :attr:`kv_layout` is ``HND``,
