@@ -55,7 +55,7 @@ def merge_state(
         The logsumexp value from the KV segment ``A`` is expected to be a float32 tensor,
         shape: ``[seq_len, num_heads]``.
     v_b : torch.Tensor
-        The attention output from the KV segment ``B``,
+        The attention output from the KV segment ``B``, with the same dtype as ``v_a``,
         shape: ``[seq_len, num_heads, head_dim]``.
     s_b : torch.Tensor
         The logsumexp value from the KV segment ``B``, expected to be a float32 tensor,
@@ -87,6 +87,8 @@ def merge_state(
     >>> s_merged.shape
     torch.Size([2048, 32])
     """
+    if v_a.dtype != v_b.dtype:
+        raise ValueError("v_a and v_b must have the same dtype")
     s_a = s_a.to(torch.float32)
     s_b = s_b.to(torch.float32)
     v_merged = torch.empty_like(v_a)
@@ -125,13 +127,13 @@ def merge_state_in_place(
         The partial logsumexp value to be updated in-place, expected to be a float32
         tensor, shape: ``(seq_len, num_heads)``.
     v_other : torch.Tensor
-        The other attention output to be merged, shape:
+        The other attention output to be merged, with the same dtype as ``v``, shape:
         ``(seq_len, num_heads, head_dim)``.
     s_other : torch.Tensor
         The other logsumexp value to be merged, expected to be a float32 tensor,
         shape: ``(seq_len, num_heads)``.
     mask : Optional[torch.Tensor]
-        A boolean mask tensor indicating whether each sequence's state should be merged.
+        A bool or uint8 tensor indicating whether each sequence's state should be merged.
         Useful for CUDA graphs. If not specified (default), the states of all
         sequences are merged.
         shape: ``[seq_len]``
@@ -149,7 +151,12 @@ def merge_state_in_place(
     >>> s_other = torch.randn(seq_len, num_heads, dtype=torch.float32).to("cuda:0")
     >>> flashinfer.merge_state_in_place(v, s, v_other, s_other)
     """
-    s = s.to(torch.float32)
+    if s.dtype != torch.float32:
+        raise ValueError("s must be float32 for an in-place merge")
+    if v.dtype != v_other.dtype:
+        raise ValueError("v and v_other must have the same dtype")
+    if mask is not None and mask.dtype not in (torch.bool, torch.uint8):
+        raise ValueError("mask must have bool or uint8 dtype")
     s_other = s_other.to(torch.float32)
     get_cascade_module().merge_state_in_place(v, s, v_other, s_other, mask)
 
